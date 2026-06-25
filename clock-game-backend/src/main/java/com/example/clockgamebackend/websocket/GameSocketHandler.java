@@ -10,11 +10,16 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
+import java.time.Instant;
+
 @Component
 public class GameSocketHandler extends TextWebSocketHandler {
 
     private final ObjectMapper objectMapper;
     private final Validator validator;
+
+    private Instant startTime;
 
     public GameSocketHandler(ObjectMapper objectMapper, Validator validator) {
         this.objectMapper = objectMapper;
@@ -28,6 +33,9 @@ public class GameSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(@NonNull WebSocketSession session, TextMessage message) throws Exception {
+        Instant currentTime = Instant.now();
+
+        // Handle mapping JSON string into a Java object
         SocketMessage socketMessage;
 
         try {
@@ -50,24 +58,21 @@ public class GameSocketHandler extends TextWebSocketHandler {
         }
 
         switch (socketMessage.getType()) {
-            case JOIN -> {
-                System.out.println("JOIN game");
-            }
-            case LEAVE -> {
-                System.out.println("LEAVE game");
+            case JOIN, LEAVE -> {
             }
             case START -> {
-                System.out.println("START game");
+                startTime = currentTime;
             }
             case STOP -> {
-                System.out.println("STOP game");
+                Duration duration = Duration.between(startTime, currentTime);
+                long millisElapsed = duration.toMillis();
+                System.out.println(millisElapsed);
+                session.sendMessage(new TextMessage(String.valueOf(millisElapsed)));
             }
         }
 
         System.out.println("Received: " + socketMessage.getPayload());
 
-        String jsonMessage = objectMapper.writeValueAsString(socketMessage);
-        session.sendMessage(new TextMessage(jsonMessage));
     }
 
     @Override

@@ -30,22 +30,58 @@ function App() {
     };
   }, []);
 
-  const sendMessage = () => {
+  const startTimer = () => {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       const message = {
-        type: "as",
+        type: "START",
         payload: {
-          user: "abc"
-        }
-      }
+          user: "abc",
+        },
+      };
       socketRef.current.send(JSON.stringify(message));
+    }
+  };
+
+  const stopTimer = () => {
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      const message = {
+        type: "STOP",
+        payload: {
+          user: "abc",
+        },
+      };
+      socketRef.current.send(JSON.stringify(message));
+    }
+  };
+
+  const testLatency = async () => {
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      const message = {
+        type: "START",
+        payload: {
+          user: "abc",
+        },
+      };
+      socketRef.current.send(JSON.stringify(message));
+
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+
+      const stopMessage = {
+        type: "STOP",
+        payload: {
+          user: "abc",
+        },
+      };
+      socketRef.current.send(JSON.stringify(stopMessage));
     }
   };
 
   return (
     <div>
       <h1>WebSocket Echo Test</h1>
-      <button onClick={sendMessage}>Send Message</button>
+      <button onClick={startTimer}>Start</button>
+      <button onClick={stopTimer}>Stop</button>
+      <button onClick={testLatency}>Test Latency</button>
 
       <ul>
         {messages.map((msg, i) => (
