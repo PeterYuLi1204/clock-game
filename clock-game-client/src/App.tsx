@@ -5,7 +5,7 @@ function App() {
   const [messages, setMessages] = useState([]);
 
   useEffect(() => {
-    const socket = new WebSocket("ws://localhost:8080/ws");
+    const socket = new WebSocket(import.meta.env.VITE_WS_URL);
     socketRef.current = socket;
 
     socket.onopen = () => {
