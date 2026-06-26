@@ -1,5 +1,7 @@
 package com.example.clockgamebackend.websocket;
 
+import com.example.clockgamebackend.game.dto.StartRequest;
+import com.example.clockgamebackend.game.dto.StopRequest;
 import com.example.clockgamebackend.websocket.dto.SocketMessage;
 import jakarta.validation.Validator;
 import org.jspecify.annotations.NonNull;
@@ -20,6 +22,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
     private final Validator validator;
 
     private Instant startTime;
+    private StartRequest startRequest;
 
     public GameSocketHandler(ObjectMapper objectMapper, Validator validator) {
         this.objectMapper = objectMapper;
@@ -46,6 +49,8 @@ public class GameSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        System.out.println("Received: " + socketMessage.payload().toString());
+
         var violations = validator.validate(socketMessage);
 
         if (!violations.isEmpty()) {
@@ -57,22 +62,40 @@ public class GameSocketHandler extends TextWebSocketHandler {
            return;
         }
 
-        switch (socketMessage.getType()) {
+        switch (socketMessage.type()) {
             case JOIN, LEAVE -> {
             }
             case START -> {
+                startRequest = objectMapper.treeToValue(socketMessage.payload(), StartRequest.class);
                 startTime = currentTime;
             }
             case STOP -> {
+                StopRequest stopRequest = objectMapper.treeToValue(socketMessage.payload(), StopRequest.class);
+                boolean startTimeMatches = stopRequest.startTime() == startRequest.startTime();
+                boolean elapsedTimeMatches = stopRequest.elapsedTime() == stopRequest.stopTime() - stopRequest.startTime();
+
+                if (!startTimeMatches || !elapsedTimeMatches) {
+                    System.err.println("Time stamps incorrect");
+                    System.err.println(startRequest.startTime() + " " + stopRequest.startTime() + " " + stopRequest.elapsedTime());
+                    session.sendMessage(new TextMessage("Time stamps incorrect"));
+                    return;
+                }
+
                 Duration duration = Duration.between(startTime, currentTime);
-                long millisElapsed = duration.toMillis();
-                System.out.println(millisElapsed);
-                session.sendMessage(new TextMessage(String.valueOf(millisElapsed)));
+                long serverElapsedTime = duration.toMillis();
+                long elapsedTimeDifference = Math.abs(stopRequest.elapsedTime() - serverElapsedTime);
+                System.err.println("Elapsed time difference: " + elapsedTimeDifference + " ms");
+
+                if (elapsedTimeDifference > 200) {
+                    System.err.println("Elapsed time discrepancy");
+                    session.sendMessage(new TextMessage("Elapsed time discrepancy"));
+                    return;
+                }
+
+                System.out.println(serverElapsedTime);
+                session.sendMessage(new TextMessage("Server: " + serverElapsedTime + " Client: " + stopRequest.elapsedTime()));
             }
         }
-
-        System.out.println("Received: " + socketMessage.getPayload());
-
     }
 
     @Override
