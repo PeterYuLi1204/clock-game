@@ -1,39 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { type SocketMessage, MessageType } from "./api/dto/SocketMessage";
+import { useEffect, useState } from "react";
+import { MessageType } from "./api/dto/SocketMessage";
+import { useWebSocket } from "./hooks/useWebSocket";
 
 function App() {
-  const socketRef: React.RefObject<WebSocket | null> = useRef(null);
   const [messages, setMessages] = useState<string[]>([]);
+  const { sendMessage } = useWebSocket({
+    url: import.meta.env.VITE_WS_URL,
+    onMessage: (event) => {
+      setMessages((prev) => [...prev, event.data]);
+    },
+  });
 
   const [startTime, setStartTime] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
-
-  // Establish WebSocket connection on component mount
-  useEffect(() => {
-    const socket = new WebSocket(import.meta.env.VITE_WS_URL);
-    socketRef.current = socket;
-
-    socket.onopen = () => {
-      console.log("WebSocket connected");
-    };
-
-    socket.onmessage = (event) => {
-      console.log("Received from server:", event.data);
-      setMessages((prev) => [...prev, event.data]);
-    };
-
-    socket.onclose = () => {
-      console.log("WebSocket disconnected");
-    };
-
-    socket.onerror = (error) => {
-      console.error("WebSocket error:", error);
-    };
-
-    return () => {
-      socket.close();
-    };
-  }, []);
 
   // Update elapsed time every animation frame when the timer is running
   useEffect(() => {
@@ -52,36 +31,36 @@ function App() {
   }, [startTime]);
 
   const startTimer = () => {
-    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      const currentTime = Math.round(performance.now());
+    const currentTime = Math.round(performance.now());
 
-      const message: SocketMessage = {
-        type: MessageType.START,
-        payload: {
-          startTime: currentTime,
-        },
-      };
-      socketRef.current.send(JSON.stringify(message));
+    const messageSent = sendMessage({
+      type: MessageType.START,
+      payload: {
+        startTime: currentTime,
+      },
+    });
 
+    if (messageSent) {
       setStartTime(currentTime);
     }
   };
 
   const stopTimer = () => {
-    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN && startTime !== null) {
-      const currentTime = Math.round(performance.now());
-      const elapsedTime = currentTime - startTime;
+    if (startTime === null) return;
 
-      const message: SocketMessage = {
-        type: MessageType.STOP,
-        payload: {
-          startTime,
-          stopTime: currentTime,
-          elapsedTime,
-        },
-      };
-      socketRef.current.send(JSON.stringify(message));
+    const currentTime = Math.round(performance.now());
+    const elapsedTime = currentTime - startTime;
 
+    const messageSent = sendMessage({
+      type: MessageType.STOP,
+      payload: {
+        startTime,
+        stopTime: currentTime,
+        elapsedTime,
+      },
+    });
+
+    if (messageSent) {
       setElapsed(elapsedTime);
       setStartTime(null);
     }
